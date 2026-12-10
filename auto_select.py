@@ -174,6 +174,21 @@ def main():
 
     # 对候选帧进行 OCR 二次校验（尤其是识别图中广告文字）
     selected_dir = Path(args.selected_dir)
+
+    # 话术定点帧：smart_select 会在 _origin_map.json 里记录“新名 -> 原名”，
+    # 原名以 cue_ 开头的帧要优先保留，不能被相似度/低分淘汰。
+    cue_names = set()
+    origin_map_path = selected_dir / "_origin_map.json"
+    if origin_map_path.exists():
+        try:
+            origin_map = json.loads(origin_map_path.read_text(encoding="utf-8"))
+            cue_names = {new for new, old in origin_map.items()
+                         if str(old).startswith("cue_") and (selected_dir / new).exists()}
+            if cue_names:
+                print(f"[cue] 定点帧 {len(cue_names)} 张，精选阶段优先保留")
+        except Exception as e:
+            print(f"[warn] 读取 _origin_map.json 失败，忽略话术帧优先级：{e}")
+
     ocr_cache = {}
     if patterns:
         try:
@@ -197,6 +212,10 @@ def main():
     for k, v in scores.items():
         if v.get("error") is not None:
             continue
+        if k in cue_names:
+            # 话术帧优先保留：不因低分、纯画面、相似度被剔除
+            valid[k] = v
+            continue
         trash, reason = is_trash(v, patterns, min_score, type_trash=type_trash,
                                  ocr_text=ocr_cache.get(k, ""))
         if trash:
@@ -219,16 +238,30 @@ def main():
             except Exception:
                 print(f"[warn] 无法清理旧帧 {old.name}，已忽略")
     chosen, chosen_kw = [], []
-    # 自适应上限：候选多（如操作步骤多）时放宽 max，但受 hard_max 绝对兜底
+    # 话术帧先入选（按帧名即时间顺序），不参与相似度淘汰
+    cue_ranked = [n for n in sorted(cue_names)
+                  if n in valid and (selected_dir / n).exists()]
+    for name in cue_ranked:
+        info = valid[name]
+        shutil.copy(selected_dir / name, final_path / name)
+        chosen.append(name)
+        chosen_kw.append(set(info.get("keywords", [])))
+        print(f"[cue+] {name} score={info.get('score')} theme={info.get('theme', '')[:30]}")
+
+    # 自适应上限：候选多（如操作步骤多）时放宽 max，但受 hard_max 绝对兜底；
+    # 话术帧额外占位，避免它们把常规帧挤掉。
     n_valid = len(valid)
-    effective_max = min(args.hard_max, max(args.max, int(n_valid * 0.6)))
+    effective_max = min(args.hard_max,
+                        max(args.max, int(n_valid * 0.6)) + len(cue_ranked))
     if effective_max != args.max:
         print(f"[select] 候选 {n_valid} 帧，max={args.max} 自动放宽至 {effective_max}"
-              f"（hard_max={args.hard_max}）")
+              f"（含话术帧 {len(cue_ranked)}，hard_max={args.hard_max}）")
 
     for name, info in ranked:
         if len(chosen) >= effective_max:
             break
+        if name in chosen:
+            continue
         kw = set(info.get("keywords", []))
         too_similar = any(jaccard(kw, ck) >= args.similarity_threshold for ck in chosen_kw)
         if too_similar:

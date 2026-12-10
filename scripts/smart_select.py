@@ -72,6 +72,11 @@ def smart_select(frames_dir: str, ocr_threshold: int = 20, hash_threshold: int =
         return []
     print(f"[input] {len(frames)} frames in {frames_dir}")
 
+    # 话术定点帧（cue_*.jpg）：即使 OCR 文字少也要保留，不能被“空白帧”筛掉
+    cue_frames = [f for f in frames if os.path.basename(f).startswith("cue_")]
+    if cue_frames:
+        print(f"[cue] 定点帧 {len(cue_frames)} 张，强制保留")
+
     # Step 1: OCR 预筛（同时保存文本用于后续比对）
     print(f"\n[step 1] OCR 预筛 (threshold={ocr_threshold} chars)...")
     from rapidocr_onnxruntime import RapidOCR
@@ -99,6 +104,9 @@ def smart_select(frames_dir: str, ocr_threshold: int = 20, hash_threshold: int =
 
     # 统计
     text_frames = {f: s for f, s in ocr_scores.items() if s >= ocr_threshold}
+    # 话术帧不参与“空白帧”淘汰
+    for f in cue_frames:
+        text_frames[f] = ocr_scores.get(f, 0)
     blank_frames = {f: s for f, s in ocr_scores.items() if s < ocr_threshold}
     print(f"  有文字的帧: {len(text_frames)}")
     print(f"  空白/面部帧: {len(blank_frames)} (筛除)")
@@ -202,6 +210,12 @@ def smart_select(frames_dir: str, ocr_threshold: int = 20, hash_threshold: int =
             others = [f for f in cluster if f != best]
             if others:
                 print(f"  保留 {os.path.basename(best)} ({ocr_scores[best]}字), 丢弃 {len(others)} 个不完整版")
+
+    # 话术帧强制进入候选（即使被哈希去重/知识点聚类合并）
+    for f in cue_frames:
+        if f not in selected:
+            selected.append(f)
+            print(f"  [cue] 强制保留 {os.path.basename(f)}")
 
     selected.sort(key=lambda f: frames.index(f))  # 按时间顺序排列
     print(f"  最终选出: {len(selected)} 帧")

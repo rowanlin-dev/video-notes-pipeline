@@ -40,6 +40,24 @@ DEFAULT_AD_KEYWORDS = [
     "扫码", "进群领", "领取资料", "课程链接", "付费咨询", "优惠券",
 ]
 
+# ---- 话术定点抽帧 ----
+# 短视频里出现“比如这样 / 像这种 / 截图发给 AI”等话术时，画面往往贴了
+# 图片、文本或演示，而口播/字幕本身承载不了这些内容。仅靠场景检测或固定
+# 间隔会错过这些时刻，因此在话术附近强制补帧。
+#
+# 强提示：命中即抽帧（话术本身就是“让你看/让你截”）。
+DEFAULT_CUE_STRONG = [
+    "截图发给", "截图发", "截图存", "截图", "截个图", "这张表截图",
+    "如图所示", "如图", "看这张", "这张图", "看图", "放慢看",
+]
+# 举例提示：口播举具体例子时通常会切画面/贴图，命中即抽帧，但优先级低于截图类。
+DEFAULT_CUE_EXAMPLE = [
+    "比如这样", "像这样", "像这种", "像这个样子", "长这样", "是这样的",
+    "比如这个", "比如这里", "比如我", "比如可以", "比方说", "举个例子", "看这里", "就这样",
+]
+# 弱提示：太泛的词必须后接停顿（默认 0.8s）或句末，避免滥用误报。
+DEFAULT_CUE_WEAK = ["比如"]
+
 
 # ============================================================
 # 配置区 - 路径优先级：当前目录 > 环境变量 > 默认路径
@@ -530,6 +548,17 @@ def extract_fixed_frames(video_path: str, interval: int = 30,
     # Small delay to ensure filesystem flushes (especially on Windows with non-ASCII paths)
     import time; time.sleep(0.3)
 
+    # 给固定帧补时间戳后缀：简报/笔记的时间点与 B 站跳转链接依赖文件名里的时间。
+    # 旧实现只写 frame_0001.jpg，简报只能按默认 30 秒估算，短视频会出现
+    # 07:00 这类超出视频时长的错误时间点。
+    raw_frames = sorted(glob.glob(os.path.join(out_dir, "frame_*.jpg")))
+    for i, f in enumerate(raw_frames):
+        base = os.path.basename(f)
+        if re.match(r"frame_\d{4}_\d+m\d+s\.jpg$", base):
+            continue
+        new_name = f"frame_{i + 1:04d}_{seconds_to_time(i * interval)}.jpg"
+        os.replace(f, os.path.join(out_dir, new_name))
+
     frames = sorted(glob.glob(os.path.join(out_dir, "frame_*.jpg")))
     print(f"[fixed] {len(frames)} frames @ {interval}s interval -> {out_dir}")
     return frames
@@ -706,6 +735,135 @@ def _subtitle_gaps(subs, duration, pad: float = 0.4, min_gap: float = 0.25):
     if duration and cur < duration - 1e-3:
         gaps.append((cur, duration))
     return [g for g in gaps if g[1] - g[0] >= min_gap]
+
+
+def _load_cue_config():
+    """读取话术抽帧配置：关键词、停顿阈值、每视频上限。"""
+    raw = os.getenv("CUE_KEYWORDS", "").strip()
+    if raw:
+        keywords = [k.strip() for k in raw.split(",") if k.strip()]
+    else:
+        keywords = DEFAULT_CUE_STRONG + DEFAULT_CUE_EXAMPLE + DEFAULT_CUE_WEAK
+    gap = float(os.getenv("CUE_GAP_SECONDS", "0.8") or 0.8)
+    max_frames = int(os.getenv("CUE_MAX_FRAMES", "8") or 8)
+    return keywords, gap, max_frames
+
+
+def detect_cue_points(subs, ad_segments=None, gap_seconds: float = 0.8,
+                      max_frames: int = 8):
+    """
+    从字幕里找“要看画面”的话术点。
+
+    强提示命中即取；弱提示必须后接 >= gap_seconds 的停顿或句末。
+    返回 [{time, phrase, text, kind}, ...]，按时间排序并合并 1 秒内的重复点。
+    """
+    strong = set(DEFAULT_CUE_STRONG)
+    example = set(DEFAULT_CUE_EXAMPLE)
+    weak = set(DEFAULT_CUE_WEAK)
+    custom, _, _ = _load_cue_config()
+    if os.getenv("CUE_KEYWORDS", "").strip():
+        # 自定义词表一律按强提示处理，避免用户配了词却因缺停顿不触发
+        strong = set(custom)
+        example = set()
+        weak = set()
+
+    hits = []
+    for i, (f, t, text) in enumerate(subs):
+        clean = (text or "").strip()
+        if not clean:
+            continue
+        if ad_segments and in_ad_segments(f, ad_segments):
+            continue
+        next_start = subs[i + 1][0] if i + 1 < len(subs) else None
+        gap_after = (next_start - t) if next_start is not None else 999.0
+
+        phrase = next((k for k in strong if k in clean), None)
+        kind, priority = "strong", 3
+        sample_at = f + 0.4
+        if phrase == "放慢看":
+            # “放慢看”后面才是慢放演示，取话术结束后一点；优先级低于截图类
+            sample_at = t + 0.8
+            priority = 2
+
+        if not phrase:
+            phrase = next((k for k in example if k in clean), None)
+            if phrase:
+                kind, priority = "example", 2
+                sample_at = max(f, t - 0.1)
+
+        if not phrase:
+            phrase = next((k for k in weak if k in clean), None)
+            if phrase:
+                sentence_end = clean.endswith(("。", "！", "？", "...", "…"))
+                if gap_after < gap_seconds and not sentence_end:
+                    phrase = None
+                else:
+                    kind, priority = "weak", 1
+                    sample_at = max(f, t - 0.1)
+
+        if not phrase:
+            continue
+        hits.append({
+            "time": round(max(0.0, sample_at), 3),
+            "phrase": phrase,
+            "text": clean,
+            "kind": kind,
+            "priority": priority,
+        })
+
+    hits.sort(key=lambda x: x["time"])
+    merged = []
+    for h in hits:
+        if merged and h["time"] - merged[-1]["time"] < 1.0:
+            # 相邻命中合并，保留优先级更高的一条
+            if h["priority"] > merged[-1]["priority"]:
+                merged[-1] = h
+            continue
+        merged.append(h)
+    if len(merged) > max_frames:
+        # 超出上限时优先保留“截图类”和“举例类”，再按时间补慢放/弱提示
+        keep = sorted(merged, key=lambda h: (-h["priority"], h["time"]))[:max_frames]
+        keep.sort(key=lambda h: h["time"])
+        print(f"[cue] 命中 {len(merged)} 处，按优先级保留 {max_frames} 处")
+        merged = keep
+    return merged
+
+
+def extract_cue_frames(video_path: str, sub_json_path: str = None,
+                       ad_segments: list = None):
+    """在话术命中点强制补帧，写入 scene/cue_*.jpg，并落 cue_frames.json。"""
+    if not sub_json_path or not os.path.exists(sub_json_path):
+        return []
+    subs = _parse_subtitle_timing(sub_json_path)
+    if not subs:
+        return []
+    keywords, gap, max_frames = _load_cue_config()
+    hits = detect_cue_points(subs, ad_segments=ad_segments,
+                             gap_seconds=gap, max_frames=max_frames)
+    if not hits:
+        print("[cue] 未命中话术定点帧")
+        return []
+
+    out_dir = os.path.join(FRAMES_DIR, "scene")
+    os.makedirs(out_dir, exist_ok=True)
+    files = []
+    for i, h in enumerate(hits):
+        out_file = os.path.join(
+            out_dir, f"cue_{i + 1:02d}_{seconds_to_time(h['time'])}.jpg")
+        cmd = [FFMPEG_BIN, "-y", "-ss", str(h["time"]), "-i", video_path,
+               "-frames:v", "1", "-q:v", "2", out_file]
+        subprocess.run(cmd, capture_output=True, check=True)
+        h["file"] = os.path.basename(out_file)
+        files.append(out_file)
+        print(f"[cue] {h['time']:.1f}s 「{h['phrase']}」 -> {h['file']}")
+
+    manifest = os.path.join(FRAMES_DIR, "cue_frames.json")
+    with open(manifest, "w", encoding="utf-8") as fp:
+        json.dump({"keywords": keywords, "gap_seconds": gap,
+                   "max_frames": max_frames, "hits": hits},
+                  fp, ensure_ascii=False, indent=2)
+    print(f"[cue] 定点帧 {len(files)} 张 -> {out_dir}（清单 {manifest}）")
+    return files
 
 
 def extract_slidegap_frames(video_path: str, sub_json_path: str = None,
@@ -915,6 +1073,17 @@ def main():
 
         if args.mode in ("scene", "both"):
             extract_scene_frames(video_path, args.threshold, args.merge_gap, ad_segments=ad_segments)
+
+        # 话术定点补帧：短视屏里“比如这样/截图发给”等话术后的画面，
+        # 场景检测与固定间隔都可能错过，单独补一批 cue_*.jpg。
+        if args.mode in ("scene", "both", "slidegap"):
+            _safe = re.sub(r'[<>:"/\\|?*]', '_', f"{args.bvid}_p{args.page}")
+            _sub_json = os.path.join(WORKSPACE, f"{_safe}_subtitles.json")
+            try:
+                extract_cue_frames(video_path, _sub_json, ad_segments=ad_segments)
+            except Exception as e:
+                print(f"[warn] 话术定点抽帧失败（不影响主流程）："
+                      f"{type(e).__name__}: {str(e)[:100]}")
 
         print("\n[done] All frames extracted successfully!")
 
