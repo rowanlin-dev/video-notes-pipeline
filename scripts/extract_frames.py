@@ -203,20 +203,43 @@ def detect_ad_segments(subtitle_txt_path: str, keywords: list = None,
 
 
 def _http_get_json(url: str, headers: dict) -> dict:
-    """GET 并解析 JSON。B站风控按 TLS 指纹拦截 Python urllib（HTTP 412），失败自动退 curl。"""
+    """GET 并解析 JSON。B站风控按 TLS 指纹拦截 Python urllib（HTTP 412），失败自动退 curl。
+
+    2026-12 实测：B站风控会「反向拦截」带 `User-Agent: Mozilla/5.0` 的 curl 请求——返回 412 HTML；
+    而不带任何 UA 的 curl 正常拿到 JSON。因此 curl 兜底失败（返回非 JSON / 412）时去掉 UA 再试一次。
+    ponytail: 只重试一次去 UA；若 B站再改风控策略，需要改成动态探测可用头组合。
+    """
     import urllib.request
     import urllib.error
+
+    def _to_json(raw: str):
+        return json.loads(raw)
+
     try:
         req = urllib.request.Request(url, headers=headers)
         with urllib.request.urlopen(req, timeout=15) as resp:
             return json.loads(resp.read())
     except (urllib.error.HTTPError, urllib.error.URLError):
-        hdr_args = [h for k, v in headers.items() for h in ("-H", f"{k}: {v}")]
-        out = subprocess.run(["curl", "-s", "--http1.1", "-m", "30", url] + hdr_args,
-                             capture_output=True, text=True)
-        if out.returncode != 0:
-            raise RuntimeError(f"curl fallback failed for {url}: {out.stderr}")
-        return json.loads(out.stdout)
+        attempts = [headers]
+        if any(k.lower() == "user-agent" for k in headers):
+            attempts.append({k: v for k, v in headers.items() if k.lower() != "user-agent"})
+        last_err = None
+        for hdrs in attempts:
+            hdr_args = [h for k, v in hdrs.items() for h in ("-H", f"{k}: {v}")]
+            out = subprocess.run(["curl", "-s", "--http1.1", "-m", "30", url] + hdr_args,
+                                 capture_output=True, text=True)
+            if out.returncode != 0:
+                last_err = RuntimeError(f"curl fallback failed for {url}: {out.stderr}")
+                continue
+            try:
+                return _to_json(out.stdout)
+            except json.JSONDecodeError as e:
+                # 典型场景：返回了 412 风控 HTML，换个头组合再试
+                last_err = RuntimeError(
+                    f"curl fallback got non-JSON for {url} (headers={list(hdrs)}): {out.stdout[:120]!r} ({e})"
+                )
+                continue
+        raise last_err or RuntimeError(f"curl fallback exhausted for {url}")
 
 
 def get_video_info(bvid: str) -> dict:
