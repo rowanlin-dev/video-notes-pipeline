@@ -2,15 +2,20 @@
 
 > **B站 / 小红书 / 本地视频 → 图文笔记 → 知识库 一键流水线**
 >
-> 从 B站教育/讲课视频、小红书视频笔记、本地视频文件自动生成**带截图、可点击时间戳**的 Markdown + PDF 笔记，>   
+> 从 B站教育/讲课视频、小红书视频笔记、本地视频文件自动生成**带截图、可点击时间戳**的 Markdown + PDF 笔记，
+>   
 > 可选一键归档进 ima 知识库。全程模型免费档即可跑（智谱 GLM-4V-Flash / GLM-4-Flash）。
 >
 > 全流程：`下载视频+字幕 → 全覆盖抽帧 → OCR+哈希去重 → AI视觉打分精选 → 提取图中内容 → 融合生成MD/PDF →（可选）入 ima`
 
-<p align="center">  
-  <img src="https://img.shields.io/badge/bilibili-1eabc9.svg?logo=bilibili\&logoColor=white\&style=flat-square" alt="Bilibili">  
-  <img src="https://img.shields.io/badge/python-3.9+-blue.svg?logo=python\&style=flat-square" alt="Python">  
-  <img src="https://img.shields.io/badge/license-MIT-blue.svg?style=flat-square" alt="License">  
+<p align="center">
+  
+  <img src="https://img.shields.io/badge/bilibili-1eabc9.svg?logo=bilibili\&logoColor=white\&style=flat-square" alt="Bilibili">
+  
+  <img src="https://img.shields.io/badge/python-3.9+-blue.svg?logo=python\&style=flat-square" alt="Python">
+  
+  <img src="https://img.shields.io/badge/license-MIT-blue.svg?style=flat-square" alt="License">
+  
 </p>
 
 ## 目录
@@ -38,7 +43,8 @@
 
 ## ⚡ 一键安装（复制粘贴给 AI）
 
-> 适用场景：你直接在 AI 对话框里粘贴下面这段话，让 AI 帮你装。>   
+> 适用场景：你直接在 AI 对话框里粘贴下面这段话，让 AI 帮你装。
+>   
 > 跨平台（Windows / macOS / Linux），且**无论你是否挂 VPN 都能装**：AI 会先探测系统与网络，直连不稳就自动切国内镜像，有代理则直连更快。
 
 ```
@@ -73,7 +79,8 @@
 装完把 .env.example 复制为 .env 填 API Key，配好 bilibili_cookies.txt，读 README 了解用法。
 ```
 
-> 🪟 **Windows 用户不想跟 AI 对话？** 双击本仓库的 `setup_windows.bat` 即可自动完成上述一切>   
+> 🪟 **Windows 用户不想跟 AI 对话？** 双击本仓库的 `setup_windows.bat` 即可自动完成上述一切
+>   
 > （仅 Windows 可用，默认走国内源）。macOS / Linux 请用下方「快速开始」手动步骤。
 
 ---
@@ -129,10 +136,14 @@ pip config set global.index-url https://mirrors.aliyun.com/pypi/simple
 pip install -r scripts/requirements.txt
 ```
 
-> 备选 pip 源：清华 `https://pypi.tuna.tsinghua.edu.cn/simple`、中科大 `https://pypi.mirrors.ustc.edu.cn/simple`。>   
-> 备选 git 镜像：把上例 `https://ghproxy.net/https://github.com/...` 换成>   
-> `https://mirror.ghproxy.com/https://github.com/...` 或 `https://gitclone.com/github.com/...`。>   
-> 想隔离环境可 `python -m venv venv && venv/Scripts/activate`（Windows）/ `source venv/bin/activate`（macOS/Linux），>   
+> 备选 pip 源：清华 `https://pypi.tuna.tsinghua.edu.cn/simple`、中科大 `https://pypi.mirrors.ustc.edu.cn/simple`。
+>   
+> 备选 git 镜像：把上例 `https://ghproxy.net/https://github.com/...` 换成
+>   
+> `https://mirror.ghproxy.com/https://github.com/...` 或 `https://gitclone.com/github.com/...`。
+>   
+> 想隔离环境可 `python -m venv venv && venv/Scripts/activate`（Windows）/ `source venv/bin/activate`（macOS/Linux），
+>   
 > 之后用 `venv/Scripts/python.exe run_pipeline.py <BV>` 跑；不建 venv 直接用系统 `python` 也行。
 
 ### 2. 安装 FFmpeg（抽帧必需）
@@ -140,8 +151,10 @@ pip install -r scripts/requirements.txt
 系统 PATH 里需要能直接调 `ffmpeg`。**不装 Chocolatey 也能搞定**：
 
 - **最省事（Windows）**：`winget install -e --id Gyan.FFmpeg`
-- **便携版（推荐，零配置）**：下载    
-  <https://www.gyan.dev/ffmpeg/builds/ffmpeg-release-essentials.zip>    
+- **便携版（推荐，零配置）**：下载
+    
+  <https://www.gyan.dev/ffmpeg/builds/ffmpeg-release-essentials.zip>
+    
   解压到 `C:\ffmpeg`，pipeline 会自动扫描 `C:\ffmpeg\bin`，无需手动加 PATH。
 - **macOS**：`brew install ffmpeg`
 - **Ubuntu/Debian**：`sudo apt-get install ffmpeg`
@@ -164,7 +177,8 @@ TEXT_BASE_URL=https://open.bigmodel.cn/api/paas/v4/
 TEXT_MODEL=glm-4-flash
 ```
 
-支持任何 OpenAI 兼容格式的多模态 API（智谱、通义千问、硅基流动、本地 vLLM 等）。  
+支持任何 OpenAI 兼容格式的多模态 API（智谱、通义千问、硅基流动、本地 vLLM 等）。
+  
 `.env.example` 末尾附了通义千问、硅基流动的示例，替换对应几行即可。
 
 ### 4. 配置 B 站 Cookie（强烈建议）
@@ -175,7 +189,8 @@ TEXT_MODEL=glm-4-flash
 cp bilibili_cookies.txt.example bilibili_cookies.txt
 ```
 
-从浏览器 F12 → Application → Cookies → `https://www.bilibili.com` 复制 `SESSDATA` 的值，  
+从浏览器 F12 → Application → Cookies → `https://www.bilibili.com` 复制 `SESSDATA` 的值，
+  
 替换文件里的 `YOUR_SESSDATA_HERE`。
 
 > ⚠️ Cookie 有时效（通常约 1 个月），过期后需重新获取。
@@ -184,7 +199,8 @@ cp bilibili_cookies.txt.example bilibili_cookies.txt
 
 ## ⭐ 重点：.env 配置（含垃圾帧过滤）
 
-> 这一节是**最影响成品质量、却最容易被跳过**的配置，建议先读完再跑。>   
+> 这一节是**最影响成品质量、却最容易被跳过**的配置，建议先读完再跑。
+>   
 > 把根目录的 `.env.example` 复制为 `.env` 后，主要配置项如下：
 
 | 配置项                 | 必填 | 默认值          | 说明                         |
@@ -201,16 +217,24 @@ cp bilibili_cookies.txt.example bilibili_cookies.txt
 
 > **模型可切换**：`.env` 中 `VISION_*`（帧打分 / 识图，必须用视觉模型）与 `TEXT_*`（写笔记正文 + 评论总结，纯文本任务）是分开的。当前启用项写在前面、暂不用的写在「备用」注释块里——**所有 Key 都保留**，切换模型只需取消 / 加注释，不必重新申请 Key。本项目用 `deepseek-chat` 作文本模型（chat 档，非 pro），`glm-4v-flash` 作视觉模型。
 >
-> **📝 长文 / 长视频笔记强烈推荐用 Deepseek 写正文**：笔记正文由 `TEXT_MODEL` 生成。短笔记用 `glm-4-flash` 免费档即可；但**长文（尤其 3 小时访谈、1 小时+ 技术实操这类切块后单段仍有数千字、整篇破万字）务必把 `TEXT_MODEL` 切到 `deepseek-chat` 或更强的长上下文模型**——Deepseek 中文长文写作更稳、上下文更长，`glm-4-flash` 在超长输入下更易截断或发散。本项目 `.env` 已默认将 `TEXT_*` 指向 `deepseek-chat`。>   
+> **📝 长文 / 长视频笔记强烈推荐用 Deepseek 写正文**：笔记正文由 `TEXT_MODEL` 生成。短笔记用 `glm-4-flash` 免费档即可；但**长文（尤其 3 小时访谈、1 小时+ 技术实操这类切块后单段仍有数千字、整篇破万字）务必把 `TEXT_MODEL` 切到 `deepseek-chat` 或更强的长上下文模型**——Deepseek 中文长文写作更稳、上下文更长，`glm-4-flash` 在超长输入下更易截断或发散。本项目 `.env` 已默认将 `TEXT_*` 指向 `deepseek-chat`。
+>   
 
-| `IMA_KB_ID` | - | - | 默认入库知识库 ID；留空则不入库，需用 `--route`/`--kb-id` |>   
-| `AD_KEYWORDS` | - | 见 `.env.example` | **字幕广告段过滤**，命中即跳过该时间段抽帧 |>   
-| `AD_CONTEXT_SECONDS` | - | 10 | 广告关键词命中后向前后扩展的秒数（过大易把结论段一起跳过） |>   
+| `IMA_KB_ID` | - | - | 默认入库知识库 ID；留空则不入库，需用 `--route`/`--kb-id` |
+>   
+| `AD_KEYWORDS` | - | 见 `.env.example` | **字幕广告段过滤**，命中即跳过该时间段抽帧 |
+>   
+| `AD_CONTEXT_SECONDS` | - | 10 | 广告关键词命中后向前后扩展的秒数（过大易把结论段一起跳过） |
+>   
 | `AD_MIN_HITS` | - | 2 | 单行命中多少个不同广告词才判定为广告段（设 1 恢复旧行为） |
-| `FRAME_TYPE_TRASH` | - | `meme,blackscreen,ad,face` | AI 识别的低价值画面类型，直接剔除 |>   
-| `FRAME_TRASH_KEYWORDS` | - | 见 `.env.example` | **垃圾帧黑名单**，逗号分隔，支持正则 |>   
-| `FRAME_MIN_SCORE` | - | 3 | 入选帧最低 AI 分数 |>   
-| `SKIP_HEAD_SECONDS` | - | 0 | 跳过片头 N 秒，去掉求三连/片头动画 |>   
+| `FRAME_TYPE_TRASH` | - | `meme,blackscreen,ad,face` | AI 识别的低价值画面类型，直接剔除 |
+>   
+| `FRAME_TRASH_KEYWORDS` | - | 见 `.env.example` | **垃圾帧黑名单**，逗号分隔，支持正则 |
+>   
+| `FRAME_MIN_SCORE` | - | 3 | 入选帧最低 AI 分数 |
+>   
+| `SKIP_HEAD_SECONDS` | - | 0 | 跳过片头 N 秒，去掉求三连/片头动画 |
+>   
 | `LEARNED_TRASH_FILE` | - | `trash_learned.json` | 自进化黑名单文件路径 |
 
 ### 🔀 换模型：什么时候换、怎么换
@@ -258,10 +282,12 @@ TEXT_MODEL=deepseek-chat
 
 ### 🧹 垃圾帧过滤（强烈建议先配）
 
-视频里的「一键三连」「完整资料 免费领取」「扫码加微信」「黑屏字幕」「表情包」「讲师大头」  
+视频里的「一键三连」「完整资料 免费领取」「扫码加微信」「黑屏字幕」「表情包」「讲师大头」
+  
 本质都是**没有信息量的帧**，混入笔记纯属噪音。本工具用四层机制把它们挡在门外：
 
-**① 字幕广告段过滤（从源头拦截）** — 下载字幕后扫描 `AD_KEYWORDS`，命中即视为广告/卖课段，  
+**① 字幕广告段过滤（从源头拦截）** — 下载字幕后扫描 `AD_KEYWORDS`，命中即视为广告/卖课段，
+  
 向前后扩展 `AD_CONTEXT_SECONDS` 秒后**抽帧时直接跳过**。避免截到 "扣 666 领资料""加小助理" 等画面。
 
 ```ini
@@ -283,12 +309,14 @@ SKIP_HEAD_SECONDS=10          # 跳过片头 10 秒，直接去掉求三连/片�
 ```
 
 - 命中帧的 theme / keywords / OCR 文字含黑名单词即剔除；`FRAME_MIN_SCORE` 低于该分也不入选。
-- AI 会给每帧输出 `type`（diagram/slide/code_ui/demo/meme/blackscreen/ad/face/other），    
+- AI 会给每帧输出 `type`（diagram/slide/code_ui/demo/meme/blackscreen/ad/face/other），
+    
   `FRAME_TYPE_TRASH` 中的类型直接剔除。
 - 关键词**支持正则**，例如 `求?赞|三?连` 可同时命中「求赞」「三连」「求三连」。
 - 临时对某视频生效：`python run_pipeline.py <BV> --skip-head 10`
 
-**③ OCR 二次校验** — `auto_select.py` 会用 OCR 再读候选帧，图中文字命中广告词直接剔除，  
+**③ OCR 二次校验** — `auto_select.py` 会用 OCR 再读候选帧，图中文字命中广告词直接剔除，
+  
 拦截 "资料页""免费领取" 等视觉模型可能误判为 slide 的帧。
 
 **④ 自进化黑名单（治本）** — 发现漏网垃圾帧后：
@@ -298,10 +326,12 @@ SKIP_HEAD_SECONDS=10          # 跳过片头 10 秒，直接去掉求三连/片�
 python learn_trash.py runs/BV1AaN162EsX_p1 --frame frame_0002.jpg
 ```
 
-系统会读取该帧的 theme/keywords/图中文字，追加到 `trash_learned.json`；  
+系统会读取该帧的 theme/keywords/图中文字，追加到 `trash_learned.json`；
+  
 下次跑任意视频，`auto_select.py` 自动加载并剔除同类帧。加 `--delete` 可同时从当前 run 删掉该帧。
 
-> 如果一个视频确实只有口播 + 表情包 + 黑屏字幕，过滤后可能得到 **0 张配图**。>   
+> 如果一个视频确实只有口播 + 表情包 + 黑屏字幕，过滤后可能得到 **0 张配图**。
+>   
 > 此时会自动生成**纯文字笔记**并正常入库，不会硬塞无意义截图。
 
 ---
@@ -595,7 +625,8 @@ B站对访问 `www.bilibili.com` 视频页的出口 IP 有 WAF 风控：
 
 ## 📚 入 ima 知识库（可选）
 
-> 把笔记直接归档进**腾讯 ima 知识库**，省去手动下载再上传。>   
+> 把笔记直接归档进**腾讯 ima 知识库**，省去手动下载再上传。
+>   
 > 这是**可选功能**，依赖本机已安装的 ima WorkBuddy skill，不影响核心笔记生成。
 
 > **💡 选用哪种 ima 接入方式？**
@@ -605,15 +636,19 @@ B站对访问 `www.bilibili.com` 视频页的出口 IP 有 WAF 风控：
 
 ### 前置条件
 
-ima 自动入库依赖腾讯 ima 的 WorkBuddy skill：`~/.workbuddy/skills/ima-skills`  
-（Windows：`C:\Users\<用户名>\.workbuddy\skills\ima-skills`）。  
-该 skill 提供 `ima_api.cjs`、`preflight-check.cjs`、`cos-upload.cjs` 等脚本，  
+ima 自动入库依赖腾讯 ima 的 WorkBuddy skill：`~/.workbuddy/skills/ima-skills`
+  
+（Windows：`C:\Users\<用户名>\.workbuddy\skills\ima-skills`）。
+  
+该 skill 提供 `ima_api.cjs`、`preflight-check.cjs`、`cos-upload.cjs` 等脚本，
+  
 **不属于本仓库代码**，需在 WorkBuddy 连接器管理页安装并「信任」。
 
 配置步骤：
 
 1. 打开 WorkBuddy → 连接器管理 → 找到 ima 连接器 → 点击「信任/连接」。
-2. 按 ima skill 提示填写 `Client ID` 和 `API Key`（通常写到     
+2. 按 ima skill 提示填写 `Client ID` 和 `API Key`（通常写到
+     
    `~/.config/ima/client_id` 和 `~/.config/ima/api_key`）。
 3. 验证凭证有效：
    ```bash
@@ -631,7 +666,8 @@ ima 自动入库依赖腾讯 ima 的 WorkBuddy skill：`~/.workbuddy/skills/ima-
 python run_pipeline.py BV1xx411c7mD --route
 ```
 
-系统会读笔记标题 + 大纲，自动选择最匹配的知识库，并自动创建/复用 2-6 字的中文主题文件夹  
+系统会读笔记标题 + 大纲，自动选择最匹配的知识库，并自动创建/复用 2-6 字的中文主题文件夹
+  
 （如「多租户」「Vue3」），把 PDF 上传进去。
 
 **方式 B：指定固定知识库**
@@ -704,9 +740,12 @@ python scripts/asr_subtitle.py /tmp/audio_16k.wav runs/<BV>_p<N>/<BV>_p<N>_subti
 
 ### 3. PDF 中文豆腐块（本机无 Chrome/Edge）
 
-`md2pdf.py` 默认依赖 Chrome/Edge 渲染（**Windows 10 自带 Edge，正常不需要额外装**）。  
-只有「完全没有浏览器」的环境才用 weasyprint 兜底——需先装可选依赖：  
-`pip install -r scripts/requirements-optional.txt -i https://mirrors.aliyun.com/pypi/simple`  
+`md2pdf.py` 默认依赖 Chrome/Edge 渲染（**Windows 10 自带 Edge，正常不需要额外装**）。
+  
+只有「完全没有浏览器」的环境才用 weasyprint 兜底——需先装可选依赖：
+  
+`pip install -r scripts/requirements-optional.txt -i https://mirrors.aliyun.com/pypi/simple`
+  
 （⚠️ Windows 下 weasyprint 还需额外装 GTK 运行库，见该文件内注释），再用 TTF 中文字体：
 
 > 🆕 **Windows 打印卡死修复（v1.0.1）**：`md2pdf.py` 现在为每次打印分配独立的临时 `--user-data-dir`（用完即清理），避免与系统 Edge 默认配置锁冲突导致打印时卡死（旧版偶发 180s 超时退出）。如仍遇到渲染问题，可改用下方 weasyprint 兜底方案。
@@ -755,18 +794,22 @@ python scripts/asr_subtitle.py /tmp/audio_16k.wav runs/<BV>_p<N>/<BV>_p<N>_subti
 
 **Q：提示 412 / 请求被拦截**
 
-B站 WAF 风控，按序排查：① 先配 cookie（`set_cookie.py`）——未登录最易被拦；② 关掉 VPN/代理；  
+B站 WAF 风控，按序排查：① 先配 cookie（`set_cookie.py`）——未登录最易被拦；② 关掉 VPN/代理；
+  
 ③ 等几分钟，或把 `VISION_WORKERS` 降到 2-4。「能查到标题却下不了视频」是 412 典型表现，不是脚本坏了。
 
 **Q：没有字幕 / 字幕串台（转写内容与视频无关）**
 
-不是所有视频都有官方 AI 字幕，且 B站 AI 字幕偶发串台。两种情况都直接用**本地语音转文字(ASR)兜底**：  
-`scripts/asr_subtitle.py` 用 faster-whisper 把音轨转成字幕，`scripts/fix_subtitles.py` 可选做 LLM 术语修正，  
+不是所有视频都有官方 AI 字幕，且 B站 AI 字幕偶发串台。两种情况都直接用**本地语音转文字(ASR)兜底**：
+  
+`scripts/asr_subtitle.py` 用 faster-whisper 把音轨转成字幕，`scripts/fix_subtitles.py` 可选做 LLM 术语修正，
+  
 再 `--from-step 6` 重生成笔记，详见上方「常见坑与对策 §2」。配好 `SESSDATA` 能提高拿到官方字幕的概率，但不再依赖它。
 
 **Q：笔记里混进了求点赞/三连的片头帧**
 
-见上方「⭐ 重点：.env 配置」里的**垃圾帧过滤**，加 `FRAME_TRASH_KEYWORDS` 或 `--skip-head` 即可；  
+见上方「⭐ 重点：.env 配置」里的**垃圾帧过滤**，加 `FRAME_TRASH_KEYWORDS` 或 `--skip-head` 即可；
+  
 反复出现的漏网帧用 `learn_trash.py` 写进自进化黑名单。
 
 **Q：想换模型**
@@ -801,12 +844,15 @@ B站 WAF 风控，按序排查：① 先配 cookie（`set_cookie.py`）——未
 
 ### WorkBuddy（本仓库作者在用的环境）
 
-- 直接在本项目目录里和 Agent 对话，让它执行 `python run_pipeline.py <BV号>` 即可；Agent 会按    
+- 直接在本项目目录里和 Agent 对话，让它执行 `python run_pipeline.py <BV号>` 即可；Agent 会按
+    
   `SKILL.md` 的流程跑完整条流水线。
-- 想一句话触发：先 `python scripts/install_skill.py` 注册（WorkBuddy 链接到    
+- 想一句话触发：先 `python scripts/install_skill.py` 注册（WorkBuddy 链接到
+    
   `~/.workbuddy/skills/video-notes-pipeline/`，Claude Code 为 `~/.claude/skills/`）。**重启 WorkBuddy** 使技能列表重新扫描，之后直接在对话框说「总结这个 B站视频」即可。
 - ⚠️ 只把仓库下载到本地、或只手动复制一份 `SKILL.md` 进去是**不够**的：Agent 只扫描自己的 skills 目录，复制版既缺脚本、又会随仓库更新而过期（本机就出现过停在 v1.1.0 的旧副本）。用脚本建目录链接可同时避免这两点。
-- ima 自动入库依赖 WorkBuddy 的 ima 连接器：需先在连接器管理里信任 / 连接 ima，    
+- ima 自动入库依赖 WorkBuddy 的 ima 连接器：需先在连接器管理里信任 / 连接 ima，
+    
   再运行带 `--route` 的流水线（见上方「📚 入 ima 知识库」）。
 
 ### Hermes Agent
@@ -990,5 +1036,6 @@ video-notes-pipeline/
 
 - **提建议/报 Bug**：[GitHub Issues](https://github.com/rowanlin-dev/video-notes-pipeline/issues/new)
 - **功能请求**：[GitHub Discussions](https://github.com/rowanlin-dev/video-notes-pipeline/discussions)
+- **在线反馈表单**：[minipluto.cn/feedback](https://www.minipluto.cn/feedback/?p=video-notes)（无需 GitHub 账号）
 
 欢迎提交 Issue 和 PR！如果觉得有用的话欢迎点一下星标哟🤗
