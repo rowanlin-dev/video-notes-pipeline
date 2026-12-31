@@ -16,6 +16,10 @@
   
   <img src="https://img.shields.io/badge/license-MIT-blue.svg?style=flat-square" alt="License">
   
+  <img src="https://img.shields.io/github/v/release/rowanlin-dev/video-notes-pipeline?style=flat-square" alt="Release">
+  
+  <img src="https://img.shields.io/github/stars/rowanlin-dev/video-notes-pipeline?style=flat-square" alt="Stars">
+  
 </p>
 
 ## 目录
@@ -101,6 +105,9 @@
 - 🗺️ **思维脑图（Mermaid）**：所有视频都会生成思维脑图。**长视频（≥30min）默认只做脑图**（跳过抽帧，避免上千张文件）；**短视频默认「截图 + 脑图」并存**，脑图补充结构性内容。`--brain-map`/`--no-brain-map` 控制是否跳过截图，`--mind-map`/`--no-mind-map` 控制是否画脑图
 - 🤫 **无字幕自动 ASR 兜底**：检测不到官方/AI/外挂字幕轨（或字幕串台与内容无关）时，流水线自动调用本地 faster-whisper 转写音频，ASR 保留每句时间戳，空挡截图依旧可用（见「常见坑与对策 §2」）
 - 📏 **笔记完整性优先（v1.6.3）**：篇幅不再按时长/帧数硬算，而是由「字幕信息量 × 目标受众」给出**区间**（如 3,400–5,500 字）；学科与受众（从业者 / 有常识的爱好者 / 零基础）自动判定后选择大纲骨架与讲法。prompt 明令禁止「合并同类项 / 省略演示 / 一句话带过」，时间线必须覆盖全程且小节标题带真实时间范围。字幕里的命令、配置、报错与修复、方案对比、讲师强调的坑全部保留——**笔记是给人学习用的，不是目录式摘要**
+- 🧭 **动态大纲 + 经验库（v1.7.0）**：不死锁四桶固定模板——优先按标题/简介复用本地相似主题经验，否则让模型按视频内容动态拟纲并沉淀经验；都不可用时才回退固定模板。大纲只是可按素材合并/拆分的骨架（详见 [`docs/changelogs/2026-12-31-v1.7.0.md`](docs/changelogs/2026-12-31-v1.7.0.md)）
+- 🎛️ **本机模型配置页（v1.7.0）**：`python ui/model_config.py` 打开浏览器直接点选写正文的模型，二次确认后只改 `.env` 的 `TEXT_MODEL` 一行（自动备份、原子替换、不回显 Key、仅本机访问），不用再手改 `.env`；自检 `python ui/selftest.py`
+- 📌 **用户补充要求最高优先级（v1.7.0）**：`--requirement` 透传进 prompt、长视频切块与 Agent 简报，与通用要求冲突时以补充要求为准
 - 📚 **可选一键入库 ima** 知识库，按内容自动归档到主题文件夹
 - 🤖 **多 Agent 支持**：WorkBuddy（本仓库作者在用的环境）/ Hermes / Claude Code / Codex CLI
 
@@ -902,6 +909,7 @@ video-notes-pipeline/
 │   ├── apply_subtitles.py         # 字幕写回/校验
 │   ├── gen_full_note.py           # weasyprint + TTF 中文 PDF（无浏览器兜底）
 │   ├── note_subject.py            # 学科分类 + 字数预算（四学科模板）
+│   ├── outline_ext.py             # 动态大纲与经验库（v1.7.0，固定模板兜底）
 │   ├── fetch_comments.py          # B站评论抓取（WBI 免登录，off/list/top/summary）
 │   ├── extract_key_sentences.py
 │   ├── verify_docx.py
@@ -912,12 +920,26 @@ video-notes-pipeline/
 │   ├── docx_note_v2.py
 │   ├── env.example
 │   └── checklist.json
+├── ui/                    # 本机模型配置页（v1.7.0：model_config.py / model-config.html / selftest.py）
+├── local/                 # 端点本地经验库（已被 .gitignore 忽略，不随仓库分发）
 └── runs/                  # 运行产物（已被 .gitignore 忽略，勿提交）
 ```
 
 ---
 
 ## 🆕 更新日志
+
+### v1.7.0 —— 动态大纲 + 本机模型配置页
+
+- **动态大纲与经验库**：新增 `scripts/outline_ext.py`，按标题/简介优先复用本地相似主题经验（`local/outline_experience.json`，端点本地数据不入库），否则由模型按视频内容动态拟纲并沉淀经验；两者都不可用时才回退四桶固定模板。prompt 与 `_brief.md` 的结构要求同步改为「可按素材合并/拆分的大纲骨架」。
+- **用户补充要求最高优先级**：`run_pipeline.py` / `md_note.py` 新增 `--requirement`，透传进 prompt、长视频切块与 Agent 简报，与通用要求冲突时以本条为准。
+- **本机模型配置页**：`python ui/model_config.py` 起本机页面（仅 `127.0.0.1`、随机 token、Host/CSP 校验），点选智谱同平台预设、二次确认后只改 `.env` 的 `TEXT_MODEL` 一行；写前备份、原子替换、不回显 Key。`python ui/selftest.py` 做端到端自检。
+- **小红书解析修复**：短链展开带 cookie 并从 `/login?redirectPath=` 解出真实地址；`__INITIAL_STATE__` 兼容 `undefined` / `new Set(...)` / `NaN`。
+- **分发补齐**：`update_skill.py` 白名单纳入 4 个新文件；`.gitignore` 补 `!ui/model-config.html` 例外。完整记录见 [`docs/changelogs/2026-12-31-v1.7.0.md`](docs/changelogs/2026-12-31-v1.7.0.md)。
+
+### v1.6.4 —— B 站风控反向 412 修复
+
+- `scripts/extract_frames.py::_http_get_json()` 的 curl 兜底在遇到「带 UA 反被 412、不带 UA 正常」的反向风控时，自动去掉 `User-Agent` 重试一次；`pyproject.toml` 版本补同步为 1.6.4。详见 [`docs/changelogs/2026-12-18-v1.6.4.md`](docs/changelogs/2026-12-18-v1.6.4.md)。
 
 ### v1.6.3 —— 篇幅区间 + 学科/受众自适应
 

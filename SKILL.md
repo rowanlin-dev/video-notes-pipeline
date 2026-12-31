@@ -1,6 +1,6 @@
 ---
 name: video-notes-pipeline
-version: 1.6.3
+version: 1.7.0
 description: "从 B 站 / 小红书 / 本地视频一键生成带截图、可点击时间戳的 Markdown + PDF 图文笔记，可选归档进 ima 知识库。下载视频+字幕→场景检测抽帧→OCR去重→AI视觉打分→自动精选→提取图中内容→融合生成 MD/PDF→(可选)入 ima。"
 tags: [bilibili, xiaohongshu, video, notes, OCR, vision, subtitles, markdown, pdf, ima, local]
 triggers:
@@ -197,6 +197,21 @@ TEXT_MODEL=glm-4-flash
 cp bilibili_cookies.txt.example bilibili_cookies.txt
 # 填入 SESSDATA
 ```
+
+## 换写正文的模型：本机配置页（Generate UI）
+
+用户说「笔记太短 / 换个模型 / 哪个模型合适 / 帮我换模型」时，**不要让用户手改 `.env`**，直接启动本机配置页并把地址给用户：
+
+```bash
+python ui/model_config.py            # 起服务并自动打开浏览器；终端打印 http://127.0.0.1:<端口>/
+python ui/model_config.py --no-open  # 只打印地址（无浏览器 / 让宿主转给用户打开）
+```
+
+- 页面读当前 `TEXT_MODEL` 与 `TEXT_BASE_URL` 的平台判断结果，**不回显 Key**；智谱同平台预设（同 Key 只换模型名）：`glm-5.3-flash`（推荐 · 0.8 / 2.8 元每百万 tokens）、`glm-4.7-flash`（免费先试）、`glm-4.7-flashx`（备选）、`glm-5.4`（旗舰）。
+- 点选 → 二次确认 → 只改 `.env` 的 `TEXT_MODEL` 一行（先备份到 `.skill_backup/model-config/`，再原子替换），下一条视频任务生效；「关闭配置服务」按钮或 Ctrl+C 退出。
+- **宿主无关**：单文件 HTML + Python 标准库，只监听 `127.0.0.1`、每次启动随机 token；不依赖 MCP Apps / 宿主内嵌渲染。任何 Agent 只要能执行命令，就把打印出的链接交给用户用浏览器打开。
+- 模型选型与费用由人在页面确认（AI 不代选、不代写 `.env`）。当前端点不是 `open.bigmodel.cn` 时页面只读并提示手动改；旧模型不在预设里时页面切不回去，回滚用备份文件。
+- 自检（只碰临时副本）：`python ui/selftest.py`。
 
 ## 自动更新（端点）
 
@@ -589,7 +604,7 @@ runs/<video>_p1/output/
 5. **自动告警**：`md_note.py` 在正文低于区间下限或明显高于上限时打印
    `[warn] 正文仅约 X 字（…，参考区间 A–B 字），低于区间下限 …`，
    出现该告警时按「模型能力不足时怎么办」处理，**不得把告警当成正常波动直接交付**。
-6. **学科与受众自适应**：`classify_profile()` 会同时判定学科桶（tech / humanities / social_philosophy / general）与受众水平（professional / informed / beginner），据此选择大纲骨架与篇幅区间；大纲是可合并/拆分的骨架，不是硬编码小节。分类只需 OpenAI 兼容 HTTP 端点（**不强制依赖 openai SDK**，缺失时自动走 requests），模型不可用时回退本地关键词启发式并打印提示，不会静默变成 general。
+6. **学科与受众自适应**：`classify_profile()` 会同时判定学科桶（tech / humanities / social_philosophy / general）与受众水平（professional / informed / beginner），据此选择兜底骨架与篇幅区间；`outline_ext.resolve_template()` 优先复用本地经验库（`local/outline_experience.json`）或由模型按视频内容动态拟纲，四桶固定模板只在拟纲不可用时兜底；大纲是可合并/拆分的骨架，不是硬编码小节。分类只需 OpenAI 兼容 HTTP 端点（**不强制依赖 openai SDK**，缺失时自动走 requests），模型不可用时回退本地关键词启发式并打印提示，不会静默变成 general。
 
 ## 关键规则
 
