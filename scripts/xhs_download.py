@@ -112,24 +112,50 @@ def _http_get(url: str, cookie: str = "", timeout: int = 30) -> str:
         return resp.read().decode("utf-8", "ignore")
 
 
-def resolve_url(url: str) -> str:
-    """xhslink 短链 → 展开为最终 explore 链接。"""
+def resolve_url(url: str, cookie: str = "") -> str:
+    """xhslink 短链 → 展开为最终 explore 链接。
+
+    注意两点（2026-12-19 实测）：
+    1. 展开请求必须带 cookie，否则会被重定向到 /login；
+    2. 即便到了 /login，真实地址就在 redirectPath 参数里（含 xsec_token），
+       直接解出来用，不需要真的打开目标页。
+    """
     url = url.strip()
     if not SHORT_RE.search(url):
         return url
     full = url if url.startswith("http") else f"https://{url}"
+    final = ""
     curl = _curl_bin()
     if curl:
-        r = subprocess.run([curl, "-sSL", "-m", "30", "-A", UA, "-o", os.devnull,
-                            "-w", "%{url_effective}", full],
-                           capture_output=True, text=True, encoding="utf-8", errors="ignore")
+        cmd = [curl, "-sSL", "-m", "30", "-A", UA, "-o", os.devnull, "-w", "%{url_effective}"]
+        if cookie:
+            cmd += ["-H", f"cookie: {cookie}"]
+        cmd.append(full)
+        r = subprocess.run(cmd, capture_output=True, text=True, encoding="utf-8", errors="ignore")
         if r.returncode == 0 and r.stdout.strip().startswith("http"):
-            print(f"[xhs] 短链展开：{r.stdout.strip()}")
-            return r.stdout.strip()
-    import urllib.request
-    with urllib.request.urlopen(urllib.request.Request(full, headers={"User-Agent": UA}),
-                                timeout=30) as resp:
-        return resp.geturl()
+            final = r.stdout.strip()
+    if not final:
+        import urllib.request
+        with urllib.request.urlopen(urllib.request.Request(
+                full, headers={"User-Agent": UA, **({"Cookie": cookie} if cookie else {})}),
+                timeout=30) as resp:
+            final = resp.geturl()
+
+    target = _login_redirect_target(final)
+    print(f"[xhs] 短链展开：{target}")
+    return target
+
+
+def _login_redirect_target(url: str) -> str:
+    """登录页会把真实地址塞在 redirectPath 里，解出来继续走。"""
+    from urllib.parse import urlparse, parse_qs, unquote
+
+    parsed = urlparse(url)
+    if not parsed.path.startswith("/login"):
+        return url
+    raw = (parse_qs(parsed.query).get("redirectPath") or [""])[0]
+    target = unquote(raw).strip()
+    return target if target.startswith("http") else url
 
 
 def extract_note_id(url: str) -> str:
@@ -140,8 +166,22 @@ def extract_note_id(url: str) -> str:
 
 
 # ---------------------------------------------------------------- 页面解析
+def _js_literal_to_json(raw: str) -> str:
+    """把页面里的 JS 字面量掰成合法 JSON。
+
+    2026-12-19 实测：新版页面会在 __INITIAL_STATE__ 里塞 `undefined`、`NaN`、
+    `new Set([...])` 这类 JS 专有写法，直接 json.loads 会整块失败（表现为「页面中没有笔记数据」）。
+    """
+    text = raw.replace("undefined", "null")
+    text = re.sub(r"new Set\(\s*\[(.*?)\]\s*\)", r"[\1]", text, flags=re.S)
+    text = re.sub(r"new Set\(\s*\)", "[]", text)
+    text = re.sub(r"new Map\(\s*\)", "{}", text)
+    text = re.sub(r"(:\s*)NaN(\s*[,}\]])", r"\1null\2", text)
+    return text
+
+
 def parse_initial_state(html: str) -> dict:
-    """提取 window.__INITIAL_STATE__ 的 JSON 对象（括号配对，兼容 undefined）。"""
+    """提取 window.__INITIAL_STATE__ 的 JSON 对象（括号配对，兼容 undefined / Set / NaN）。"""
     m = re.search(r"window\.__INITIAL_STATE__\s*=", html)
     if not m:
         return {}
@@ -166,7 +206,7 @@ def parse_initial_state(html: str) -> dict:
         elif ch == "}":
             depth -= 1
             if depth == 0:
-                raw = html[start:i + 1].replace("undefined", "null")
+                raw = _js_literal_to_json(html[start:i + 1])
                 try:
                     return json.loads(raw)
                 except json.JSONDecodeError:
@@ -323,7 +363,7 @@ def download(url: str, out_path: Path, cookie: str = "") -> bool:
 def fetch(url: str, out_dir: str, cookie: str = "", preference: str = "resolution",
           redownload: bool = False) -> dict:
     """解析笔记并下载视频，返回元数据（含 video_path / probe）。失败抛异常。"""
-    url = resolve_url(url)
+    url = resolve_url(url, cookie=cookie)
     note_id = extract_note_id(url)
     html = _http_get(url, cookie=cookie)
     if not html:
@@ -402,7 +442,7 @@ def main():
 
     cookie = load_cookie(args.cookie, args.cookie_file)
     try:
-        url = resolve_url(args.url)
+        url = resolve_url(args.url, cookie=cookie)
         note_id = extract_note_id(url)
     except Exception as e:
         print(f"[error] {e}", file=sys.stderr)
