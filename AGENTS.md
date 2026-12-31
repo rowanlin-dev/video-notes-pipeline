@@ -25,7 +25,7 @@
 
 - **不得把课程压成目录式摘要**：字幕里的演示、命令、配置、报错与修复、方案对比、讲师强调的坑都要保留。
 - **篇幅区间**：不以时长/帧数硬算，而由「内容信息量（字幕 + 0.35×图中文字）× 展开比 × 受众系数」给出区间 `(下限, 上限)`（`compute_note_budget`）；低于下限=可能压缩过头，高于上限=可能注水，区间不是必须写满的任务。
-- **学科与受众自适应**：`classify_profile()` 判定学科桶与受众水平，据此选大纲骨架与讲法；大纲只是骨架，可按主题合并/拆分。
+- **学科与受众自适应**：`classify_profile()` 判定学科桶与受众水平，据此选兜底骨架与讲法；`outline_ext` 优先按内容动态拟纲并沉淀经验库，固定模板仅作兜底，大纲只是骨架，可按主题合并/拆分。
 - **时间线完整**：每 5 分钟内容必须有对应段落，小节标题带真实时间范围，禁止照抄别的视频的时间表。
 - **返工旧笔记**：以 `runs/<...>/subtitles.txt` 完整字幕重写，复用 `output/images/`、`output/mermaid/` 里已有配图。
 
@@ -156,6 +156,8 @@ python scripts/generate_gantt.py --config gantt_config.json --output images/gant
 - 需要系统 `ffmpeg`
 - `.env`（API key）与 `bilibili_cookies.txt`（SESSDATA）不进仓库，复制 `.env.example` / `bilibili_cookies.txt.example` 填写
 - `models/`、`fonts/`、`runs/` 为本地产物，已 gitignore
+
+- 换写正文的模型走本机配置页 `python ui/model_config.py`（只改 `.env` 的 `TEXT_MODEL`，写前备份到 `.skill_backup/model-config/`，宿主无关、不依赖 MCP Apps）；模型选型与费用由人在页面上确认，AI 不代选、不代写 `.env`。自检 `python ui/selftest.py`。
 
 ## 常见坑
 

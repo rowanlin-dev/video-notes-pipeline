@@ -353,6 +353,8 @@ def process_page(bvid: str, page: int, args, data: dict, comment_block: str = ""
                "--stat-view", str(stat.get("view", 0)),
                "--stat-like", str(stat.get("like", 0)),
                "--stat-favorite", str(stat.get("favorite", 0))]
+        if args.requirement:
+            cmd += ["--requirement", args.requirement]
         if mind_map:
             cmd += ["--mind-map"]
         else:
@@ -508,6 +510,8 @@ def main():
     ap.add_argument("--max-segments", type=int, default=12,
                     help="长视频切块最大段数（默认 12）")
     ap.add_argument("--title", default=None, help="手动指定标题，跳过 API 获取")
+    ap.add_argument("--requirement", default="",
+                    help="用户补充要求（来自待办补充说明），原样传给 md_note.py 作为最高优先级")
     ap.add_argument("--no-ima", action="store_true", help="跳过上传到 ima 知识库")
     ap.add_argument("--emit-brief", action="store_true",
                     help="Agent 原生模式：生成笔记简报后停止，由宿主 Agent 自带模型撰写笔记")

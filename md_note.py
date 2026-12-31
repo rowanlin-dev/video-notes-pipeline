@@ -40,6 +40,11 @@ except Exception:
     def classify_subject(*a, **k): return "general"
     def compute_note_budget(*a, **k): return (1200, 2400)
 
+try:
+    from outline_ext import resolve_template
+except Exception:
+    def resolve_template(template, *a, **k): return template
+
 
 # ---------------------------------------------------------------- 时间戳解析
 # extract_frames.py 的 seconds_to_time() 产出 "MMmSSs"（分钟数可超过 60），
@@ -253,7 +258,7 @@ _MINDMAP_WITH_FRAME = (
 
 
 def build_prompt(title, frames_desc, subtitle, template, target_range, has_frames, sub_level=2,
-                  mind_map=False, context="", audience="informed"):
+                  mind_map=False, context="", audience="informed", requirement=""):
     """按学科模板 + 目标字数拼装笔记生成 prompt（保留图文穿插规则）。
 
     三种视觉模式：
@@ -273,6 +278,9 @@ def build_prompt(title, frames_desc, subtitle, template, target_range, has_frame
             f"本视频学科归类为「{label}」，目标读者为「{AUDIENCE_LABELS.get(audience, audience)}」，"
             f"请据此决定术语密度、铺垫深度与讲法。\n\n"
             f"【视频标题】{title}\n\n")
+    if requirement:
+        head += (f"【用户补充要求（最高优先级，必须满足；与下面通用要求冲突时以本条为准）】\n"
+                 f"{requirement}\n\n")
     if context:
         head += (f"【作者原文 / 作品简介（作者自述，可能与字幕重复，作为补充参考；"
                  f"若与字幕冲突以字幕为准）】\n{context}\n\n")
@@ -291,7 +299,8 @@ def build_prompt(title, frames_desc, subtitle, template, target_range, has_frame
         # 无截图时脑图必须生成（此时不生成就等于没有任何视觉内容）
         parts.append(_NO_FRAME_FULL)
     parts.append(
-        f"结构要求（严格按以下小节组织，每节一个 `{h}` 标题，顺序保持一致）：\n"
+        f"结构要求（按以下大纲组织；这是按本视频内容拟定的骨架，小节可依素材合并/拆分，"
+        f"每节一个 `{h}` 标题并带真实时间范围）：\n"
         f"{outline_txt}")
     parts.append(f"学科专属要求：\n{guidance}")
     parts.append(
@@ -382,7 +391,8 @@ def _brief_frames_list(frames, bvid):
 
 
 def emit_brief(title, bvid, page, frames, subtitle, template, target_range,
-               entries, segs, args, mind_map=False, context="", audience="informed"):
+               entries, segs, args, mind_map=False, context="", audience="informed",
+               requirement=""):
     """Agent 原生模式：把笔记生成所需的全部素材 + 写作 SPEC 导出为
     _brief.md（人/Agent 可读）与 _brief.json（结构化），供宿主 Agent 自带模型
     撰写笔记，全程不调用外部 LLM。返回 (brief_md, brief_json) 路径。"""
@@ -407,6 +417,7 @@ def emit_brief(title, bvid, page, frames, subtitle, template, target_range,
         "subject_label": template.get("label"),
         "audience": audience,
         "audience_label": AUDIENCE_LABELS.get(audience, audience),
+        "requirement": requirement,
         "context": context,
         "source_label": getattr(args, "source_label", "") or "",
         "source_link": getattr(args, "source_link", "") or "",
@@ -477,7 +488,14 @@ def _render_brief_md(p):
     L.append(f"- 配图相对目录（相对本笔记）：`{p['img_prefix']}/`")
     L.append(f"- 输出文件：`{p['output']}`")
     L.append(f"- 配图数量：{n_img} 张")
+    if p.get("requirement"):
+        L.append("- **用户补充要求（最高优先级，必须满足）**：" + p["requirement"])
     L.append("")
+    if p.get("requirement"):
+        L.append("## 用户补充要求（最高优先级，必须满足）")
+        L.append("")
+        L.append(p["requirement"])
+        L.append("")
     L.append("## 写作 SPEC（必须遵循）")
     L.append("")
     L.append("1. **文件开头**：先写一级标题 `# {标题}`，紧接着一行来源说明，再 `---` 分隔线，然后是正文。来源说明格式：")
@@ -489,7 +507,7 @@ def _render_brief_md(p):
     else:
         L.append(f"   `> 来源：[{p['bvid']}](https://www.bilibili.com/video/{p['bvid']}/?p={p['page']}) · P{p['page']} · 共 {n_img} 张图解`")
     outline = p.get("outline") or ["内容概要", "核心内容", "核心要点回顾"]
-    L.append("2. **结构要求**：以下为该学科模板的小节骨架。按主题与受众决定讲法，"
+    L.append("2. **结构要求**：以下为本视频的大纲骨架（按内容动态拟定或经验复用，模板只在兜底时使用）。按主题与受众决定讲法，"
              "可合并/拆分小节，但主线顺序与每层关注点要保留，不要为凑小节硬拆：")
     L.append("   " + " / ".join(outline))
     if p["chunked"]:
@@ -592,7 +610,7 @@ def _render_brief_md(p):
 
 def generate_chunked(title, entries, frames, segs, template, target_range,
                      api_key, base_url, model, img_prefix, mind_map=False,
-                     context="", audience="informed"):
+                     context="", audience="informed", requirement=""):
     """
     长视频切块生成：每段取自身字幕切片+该段帧，按学科模板独立生成一节（## 章节，
     内部 ### 小节），最后用一次轻量调用合成全局「内容概要」置于最前；插图全局统一编号。
@@ -618,7 +636,8 @@ def generate_chunked(title, entries, frames, segs, template, target_range,
             build_frames_desc(seg_frames) if seg_frames else "",
             seg_sub or "（本段无字幕，请仅依据截图信息撰写）",
             chap_template, (seg_lo, seg_hi), has_frames=bool(seg_frames), sub_level=3,
-            mind_map=mind_map, context=context, audience=audience)
+            mind_map=mind_map, context=context, audience=audience,
+            requirement=requirement)
         print(f"[md] 生成第 {idx}/{n} 段（{fmt_ts(s0)}–{fmt_ts(s1)}，"
               f"{len(seg_entries)} 条字幕，{len(seg_frames)} 帧）...")
         body_i = strip_code_fence(call_llm(prompt, api_key, base_url, model))
@@ -882,6 +901,8 @@ def main():
                     choices=["professional", "informed", "beginner"],
                     help="目标受众水平，决定篇幅区间（缺省自动判断）")
     ap.add_argument("--desc", default="", help="视频简介，用于学科自动分类")
+    ap.add_argument("--requirement", default="",
+                    help="用户补充要求（来自待办补充说明），作为最高优先级写进提示词/简报")
     ap.add_argument("--context-file", default=None,
                     help="补充素材文本（如小红书作者正文/简介），融入提示词供参考")
     ap.add_argument("--source-label", default="",
@@ -927,6 +948,9 @@ def main():
 
     subtitle = load_subtitle(args.subtitle)
     print(f"[md] 字幕 {len(subtitle)} 字")
+    requirement = (args.requirement or "").strip()
+    if requirement:
+        print(f"[md] 用户补充要求（最高优先级）：{requirement[:120]}")
 
     context = ""
     if args.context_file and Path(args.context_file).exists():
@@ -964,6 +988,11 @@ def main():
     print(f"[md] 篇幅区间：{target_range[0]}–{target_range[1]} 字"
           f"（内容 {len(subtitle)} 字）")
 
+    # 动态大纲：优先复用经验库 / 按本视频内容拟纲；不可用时保留四桶固定模板兜底
+    template = resolve_template(
+        template, title, args.desc, subtitle[:800], subject, audience, target_range,
+        args.api_key, args.base_url, args.model)
+
     # 长视频切块：解析字幕时间戳（emit 模式也需要，用于分块简报）
     entries = parse_subtitle_entries(args.subtitle)
     segs = (split_segments(entries, args.duration, args.segment_minutes, args.max_segments)
@@ -975,7 +1004,7 @@ def main():
             title=title, bvid=args.bvid, page=args.page, frames=frames,
             subtitle=subtitle, template=template, target_range=target_range,
             audience=audience, entries=entries, segs=segs, args=args,
-            mind_map=mind_map, context=context)
+            mind_map=mind_map, context=context, requirement=requirement)
         print(f"[brief] 已导出 Agent 原生模式简报：{brief_md}")
         print(f"[brief] 请宿主 Agent 按简报撰写 {args.output}，再运行 "
               f"`python md2pdf.py --input {args.output}`")
@@ -990,14 +1019,15 @@ def main():
         print(f"[md] 长视频切块模式：{len(segs)} 段（每段约 {args.segment_minutes} 分钟）")
         body = generate_chunked(title, entries, frames, segs, template, target_range,
                                 args.api_key, args.base_url, args.model, args.img_prefix,
-                                mind_map=mind_map, context=context, audience=audience)
+                                mind_map=mind_map, context=context, audience=audience,
+                                requirement=requirement)
     else:
         prompt = build_prompt(
             title,
             build_frames_desc(frames) if frames else "",
             subtitle or "（无字幕，请仅依据截图信息撰写）",
             template, target_range, has_frames=bool(frames), mind_map=mind_map,
-            context=context, audience=audience)
+            context=context, audience=audience, requirement=requirement)
         print(f"[md] 调用 {args.model} 生成正文 ...")
         body = strip_code_fence(call_llm(prompt, args.api_key, args.base_url, args.model))
         if frames:
