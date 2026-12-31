@@ -2,6 +2,8 @@
 .env
 bilibili_cookies.txt
 xiaohongshu_cookies.txt
+bilibili_cookies.txt*.bak
+xiaohongshu_cookies.txt*.bak
 *.key
 *.pem
 
@@ -19,6 +21,10 @@ trash_learned.json
 # 以下为私有区与素材，不入库
 docs/retro/
 docs/personal-docs/
+# 本地开发规范 / 协作操作手册 / 个人经验库：保持本地，不随仓库发布
+docs/dev-standards/
+docs/git-use/
+local/
 # 文档内引用的真实素材（第三方视频、字幕、截图、PDF）有版权与体积问题
 docs/**/assets/
 docs/**/*.pdf
@@ -53,8 +59,9 @@ _smoketest/
 *.avi
 *.pdf
 *.html
-# 例外：脑图模式通用 fallback 模板需要随仓库分发（否则端点 update_skill.py 拉不到）
+# 例外：脑图模式通用 fallback 模板与本机模型配置页需要随仓库分发（否则端点 update_skill.py 拉不到）
 !templates/mermaid-render.html
+!ui/model-config.html
 
 # 日志
 *.log

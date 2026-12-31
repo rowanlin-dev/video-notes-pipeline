@@ -33,6 +33,8 @@
 | 字数/受众/分类怎么算 | `designs/engineering-standards/02-笔记篇幅预算.md`、`03-学科分类与受众适配.md` |
 | CLI 参数与产物契约 | `api/README.md` |
 | 历史上改过什么 | `changelogs/` |
+| 换写正文的模型（本机页面） | 根目录 `ui/model_config.py`、`ui/selftest.py`；用法见 `SKILL.md` |
+| 动态大纲与经验库怎么工作 | `scripts/outline_ext.py`（设计见 `designs/feature-designs/2026-12-31-feat-动态大纲与模型配置页/02-系统设计.md`） |
 | 怎么装、怎么跑、怎么排错 | `setup/README.md` |
 | 某块子系统怎么维护 | `designs/module-docs/` |
 | 产品用法与完整参数 | 根目录 `SKILL.md`（唯一产品说明） |
@@ -77,8 +79,12 @@ docs/
 | `models/`、`fonts/` | 大文件，按需下载 |
 | `docs/retro/` | 个人成果叙事，不面向社区 |
 | `docs/personal-docs/` | 个人笔记，明确宣告 AI 与协作方不必读 |
-| `user_config*`、`*.local.*`、`.skill_backup/` | 端点本地优化与备份 |
+| `user_config*`、`*.local.*`、`.skill_backup/`、`local/` | 端点本地优化、备份与经验库 |
+| `docs/dev-standards/`、`docs/git-use/` | 本地开发规范与个人协作操作手册，不面向社区 |
+| `bilibili_cookies.txt*.bak`、`xiaohongshu_cookies.txt*.bak` | 登录态备份，避免误提交 |
 
-可以公开、并且应当公开的：`SKILL.md`、`docs/` 下除上述两类外的全部文档、`scripts/`、测试与 `CONTRIBUTING.md`。
+例外随仓库发布：`templates/mermaid-render.html`（脑图 fallback 模板）、`ui/model-config.html`（本机模型配置页，页面本身不含任何密钥）。
+
+可以公开、并且应当公开的：`SKILL.md`、`docs/` 下除上述私有区外的全部文档、`scripts/`、`ui/`、`README.md` 与 `CONTRIBUTING.md`。
 
 > 实验记录中引用真实视频时，只写标题、BV 号、时间点与结论；**不要贴字幕全文或截图**。

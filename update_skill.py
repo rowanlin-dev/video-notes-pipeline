@@ -75,6 +75,7 @@ UPSTREAM_FILES = [
     "scripts/clean_markdown_bold.py",
     "scripts/extract_frames.py",
     "scripts/xhs_download.py",
+    "scripts/outline_ext.py",
     "scripts/fix_bili_timestamps.py",
     "scripts/extract_key_sentences.py",
     "scripts/fetch_comments.py",
@@ -92,6 +93,10 @@ UPSTREAM_FILES = [
     "scripts/svg_padder.py",
     "scripts/generate_gantt.py",
     "scripts/quick_select.py",
+    # ui/ 本机模型配置页（单文件 HTML + 标准库服务 + 自检）
+    "ui/model_config.py",
+    "ui/model-config.html",
+    "ui/selftest.py",
 ]
 
 # 本地优化文件：更新器永远不碰（端点可放心在这里放自己的密钥 / 配置 / 微调）。
