@@ -1,0 +1,467 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="ui-token" content="__UI_TOKEN__">
+<title>视频笔记 · 写正文的模型</title>
+<style>
+  :root {
+    color-scheme: light dark;
+    --bg: #f5f2ec;
+    --card: #fffdf9;
+    --ink: #1e1c19;
+    --muted: #6a645c;
+    --line: #e3dcd0;
+    --accent: #b0522a;
+    --accent-ink: #fffaf6;
+    --accent-soft: #fbede4;
+    --ok: #1f6b45;
+    --ok-soft: #e2f2e8;
+    --err: #9a2b21;
+    --err-soft: #fbe6e2;
+    --focus: #1f5fae;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #191715;
+      --card: #221f1c;
+      --ink: #f2ece3;
+      --muted: #ada59a;
+      --line: #3a342e;
+      --accent: #e58a5b;
+      --accent-ink: #1d1208;
+      --accent-soft: #3a2419;
+      --ok: #8ad8ab;
+      --ok-soft: #1d3327;
+      --err: #ffa79c;
+      --err-soft: #3d1f1b;
+      --focus: #8ab4f8;
+    }
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    background: var(--bg);
+    color: var(--ink);
+    font: 15px/1.65 system-ui, -apple-system, "Segoe UI", "Microsoft YaHei", "PingFang SC", sans-serif;
+    -webkit-font-smoothing: antialiased;
+  }
+  .wrap { max-width: 700px; margin: 0 auto; padding: 40px 20px 56px; }
+  .eyebrow { margin: 0 0 6px; font-size: 12px; letter-spacing: .06em; color: var(--muted); }
+  h1 { margin: 0; font-size: 28px; line-height: 1.25; letter-spacing: -.01em; }
+  .sub { margin: 8px 0 0; color: var(--muted); }
+  h2 { margin: 0 0 6px; font-size: 16px; }
+  code {
+    font-family: ui-monospace, "Cascadia Mono", Consolas, monospace;
+    font-size: .92em;
+    background: rgba(127, 120, 110, .16);
+    padding: 1px 5px;
+    border-radius: 4px;
+  }
+  .card {
+    background: var(--card);
+    border: 1px solid var(--line);
+    border-radius: 14px;
+    padding: 18px 18px 16px;
+    margin-top: 16px;
+  }
+  .banner {
+    margin-top: 18px;
+    padding: 12px 14px;
+    border-radius: 12px;
+    font-size: 14px;
+  }
+  .banner.ok { background: var(--ok-soft); color: var(--ok); }
+  .banner.err { background: var(--err-soft); color: var(--err); }
+  .facts {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 12px;
+    margin: 10px 0 14px;
+  }
+  .facts div { min-width: 0; }
+  .facts dt { font-size: 12px; color: var(--muted); }
+  .facts dd { margin: 2px 0 0; font-weight: 600; overflow-wrap: anywhere; }
+  .hint { margin: 0; font-size: 13px; color: var(--muted); }
+  .legend-hint { margin: 2px 0 12px; font-size: 13px; color: var(--muted); }
+  .presets { display: grid; gap: 10px; }
+  .opt {
+    display: flex;
+    gap: 12px;
+    align-items: flex-start;
+    padding: 12px 14px;
+    border: 1px solid var(--line);
+    border-radius: 12px;
+    background: var(--card);
+    cursor: pointer;
+    transition: border-color .12s ease, box-shadow .12s ease;
+  }
+  .opt:hover { border-color: var(--accent); }
+  .opt input[type=radio] {
+    margin: 4px 0 0;
+    width: 16px;
+    height: 16px;
+    flex: none;
+    accent-color: var(--accent);
+  }
+  .opt input[type=radio]:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+  .opt.rec { border-color: var(--accent); background: var(--accent-soft); }
+  .opt:has(input:checked) { box-shadow: 0 0 0 1.5px var(--accent) inset; }
+  .opt.is-disabled { cursor: not-allowed; }
+  .opt-body { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
+  .opt-top { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+  .opt-name { font-weight: 700; font-size: 15px; }
+  .opt-id { font-family: ui-monospace, "Cascadia Mono", Consolas, monospace; font-size: 12px; color: var(--muted); }
+  .chip {
+    font-size: 12px;
+    line-height: 1.5;
+    padding: 1px 8px;
+    border-radius: 999px;
+    border: 1px solid var(--line);
+    color: var(--muted);
+    white-space: nowrap;
+  }
+  .chip-rec { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); font-weight: 600; }
+  .opt-meta { font-size: 13px; color: var(--muted); }
+  .opt-note { font-size: 13px; }
+  .notice { margin: 12px 0 0; font-size: 13px; color: var(--muted); }
+  .confirm { border-color: var(--accent); background: var(--accent-soft); }
+  .confirm p { margin: 0; font-weight: 600; }
+  .row { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; margin-top: 14px; }
+  .actions { justify-content: space-between; margin-top: 18px; }
+  .btn {
+    font: inherit;
+    font-size: 14px;
+    font-weight: 600;
+    padding: 9px 16px;
+    border-radius: 10px;
+    border: 1px solid var(--line);
+    background: var(--card);
+    color: var(--ink);
+    cursor: pointer;
+  }
+  .btn:hover:not(:disabled) { border-color: var(--muted); }
+  .btn:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+  .btn:disabled { opacity: .45; cursor: not-allowed; }
+  .btn.primary { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); }
+  .btn.primary:hover:not(:disabled) { filter: brightness(1.05); }
+  .btn.ghost { background: transparent; color: var(--muted); }
+  .foot { margin-top: 22px; font-size: 13px; color: var(--muted); }
+  .foot p { margin: 6px 0; }
+  @media (max-width: 560px) {
+    .facts { grid-template-columns: 1fr; gap: 8px; }
+    .wrap { padding-top: 28px; }
+  }
+</style>
+</head>
+<body>
+<main class="wrap">
+  <header>
+    <p class="eyebrow">video-notes-pipeline · 本机配置页</p>
+    <h1>写正文的模型</h1>
+    <p class="sub">只改 skill 目录下 <code>.env</code> 里的 <code>TEXT_MODEL</code> 一行，不动 Key 与其它设置。</p>
+  </header>
+
+  <section id="banner" class="banner" role="status" aria-live="polite" hidden></section>
+
+  <section class="card" aria-labelledby="cur-title">
+    <h2 id="cur-title">当前配置</h2>
+    <dl class="facts">
+      <div><dt>写正文模型</dt><dd id="cur-model">正在读取…</dd></div>
+      <div><dt>接口地址</dt><dd id="cur-host">正在读取…</dd></div>
+      <div><dt>API Key</dt><dd id="cur-key">正在读取…</dd></div>
+    </dl>
+    <p class="hint">模型单次能写多少字有上限：免费档常写到一两千字就收笔。换更强的模型能把正文写满；特别长的口播仍可能不够，那种时候再考虑分段生成。</p>
+  </section>
+
+  <form id="form" novalidate>
+    <div class="card" role="radiogroup" aria-labelledby="preset-title">
+      <h2 id="preset-title">换成哪一个</h2>
+      <p class="legend-hint" id="preset-source"></p>
+      <div id="presets" class="presets"></div>
+      <p id="no-provider" class="notice" hidden></p>
+    </div>
+
+    <section id="confirm" class="card confirm" aria-live="polite" hidden>
+      <p id="confirm-text"></p>
+      <div class="row">
+        <button type="button" id="btn-confirm" class="btn primary">确认写入</button>
+        <button type="button" id="btn-cancel" class="btn">取消</button>
+      </div>
+    </section>
+
+    <div class="row actions">
+      <button type="submit" id="btn-apply" class="btn primary" disabled>写入并切换</button>
+      <button type="button" id="btn-shutdown" class="btn ghost">关闭配置服务</button>
+    </div>
+  </form>
+
+  <footer class="foot">
+    <p>这个页面只连本机 127.0.0.1，关掉网页不会自动停掉服务：可以点上方「关闭配置服务」，或在启动它的终端里按 Ctrl+C。</p>
+    <p id="cmd" hidden>启动命令（在 skill 目录下运行）：<code>python ui/model_config.py</code></p>
+  </footer>
+</main>
+<script>
+(function () {
+  'use strict';
+
+  var tokenMeta = document.querySelector('meta[name="ui-token"]');
+  var token = tokenMeta ? tokenMeta.getAttribute('content') : '';
+  var hasToken = !!token && token.indexOf('__UI_TOKEN__') === -1;
+
+  function $(id) { return document.getElementById(id); }
+  var banner = $('banner');
+  var form = $('form');
+  var presetsBox = $('presets');
+  var btnApply = $('btn-apply');
+  var btnShutdown = $('btn-shutdown');
+  var confirmBox = $('confirm');
+  var confirmText = $('confirm-text');
+  var btnConfirm = $('btn-confirm');
+  var btnCancel = $('btn-cancel');
+
+  var state = null;
+  var pending = null;
+
+  function showBanner(kind, text) {
+    banner.hidden = false;
+    banner.className = 'banner ' + kind;
+    banner.textContent = text;
+  }
+  function clearBanner() {
+    banner.hidden = true;
+    banner.textContent = '';
+    banner.className = 'banner';
+  }
+
+  function api(path, options) {
+    var opt = Object.assign({ headers: {} }, options || {});
+    opt.headers['X-UI-Token'] = token;
+    if (opt.body) {
+      opt.headers['Content-Type'] = 'application/json';
+      opt.body = JSON.stringify(opt.body);
+    }
+    return fetch(path, opt).then(function (res) {
+      return res.json().catch(function () { return null; }).then(function (data) {
+        if (!res.ok) {
+          var msg = data && data.error ? data.error : '本机服务返回了看不懂的响应，没有改动 .env。请刷新页面重试。';
+          var err = new Error(msg);
+          err.status = res.status;
+          throw err;
+        }
+        return data || {};
+      });
+    });
+  }
+
+  function selectedModel() {
+    var checked = form.querySelector('input[name="model"]:checked');
+    return checked ? checked.value : '';
+  }
+
+  function syncApply() {
+    var sel = selectedModel();
+    var ok = !!(state && state.canApply && sel && sel !== state.model && !pending);
+    btnApply.disabled = !ok;
+    if (ok) {
+      btnApply.title = '';
+    } else if (state && !state.providerSupported) {
+      btnApply.title = '当前接口地址不在本页支持范围，页面改不了';
+    } else if (state && sel && sel === state.model) {
+      btnApply.title = '现在用的就是它，先选一个不同的模型';
+    } else {
+      btnApply.title = '先选一个模型';
+    }
+  }
+
+  function makeOption(p) {
+    var label = document.createElement('label');
+    label.className = 'opt' + (p.recommended ? ' rec' : '') + (state && !state.providerSupported ? ' is-disabled' : '');
+
+    var input = document.createElement('input');
+    input.type = 'radio';
+    input.name = 'model';
+    input.value = p.model;
+    input.checked = !!p.current;
+    input.disabled = !(state && state.providerSupported);
+
+    var body = document.createElement('span');
+    body.className = 'opt-body';
+
+    var top = document.createElement('span');
+    top.className = 'opt-top';
+    var name = document.createElement('span');
+    name.className = 'opt-name';
+    name.textContent = p.name || p.model;
+    top.appendChild(name);
+    if (p.tier) {
+      var chip = document.createElement('span');
+      chip.className = 'chip' + (p.recommended ? ' chip-rec' : '');
+      chip.textContent = p.tier;
+      top.appendChild(chip);
+    }
+    if (p.current) {
+      var cur = document.createElement('span');
+      cur.className = 'chip chip-cur';
+      cur.textContent = '当前';
+      top.appendChild(cur);
+    }
+    body.appendChild(top);
+
+    var id = document.createElement('span');
+    id.className = 'opt-id';
+    id.textContent = p.model;
+    body.appendChild(id);
+
+    if (p.inputPrice || p.outputPrice) {
+      var meta = document.createElement('span');
+      meta.className = 'opt-meta';
+      var priceText = (p.inputPrice === '免费' || p.outputPrice === '免费')
+        ? '免费'
+        : '输入 ' + p.inputPrice + '、输出 ' + p.outputPrice + ' / 百万 tokens';
+      meta.textContent = '价格：' + priceText + (p.context ? ' · 上下文 ' + p.context : '');
+      body.appendChild(meta);
+    }
+    if (p.note) {
+      var note = document.createElement('span');
+      note.className = 'opt-note';
+      note.textContent = p.note;
+      body.appendChild(note);
+    }
+
+    label.appendChild(input);
+    label.appendChild(body);
+    return label;
+  }
+
+  function renderState(s) {
+    state = s;
+    $('cur-model').textContent = s.model || '（未设置）';
+    $('cur-host').textContent = s.host ? s.host : '（未设置）';
+    $('cur-key').textContent = s.keySet ? '已填写（页面不显示内容）' : '未填写（同平台的识图 Key 会自动复用）';
+
+    presetsBox.textContent = '';
+    var notice = $('no-provider');
+    notice.hidden = true;
+    notice.textContent = '';
+    $('preset-source').textContent = '';
+
+    if (!s.providerSupported) {
+      notice.hidden = false;
+      notice.textContent = '当前 .env 的接口地址不在本页支持的平台里，这里只能看、改不了。要换模型请手动编辑 .env 里的 TEXT_MODEL。';
+    } else {
+      $('preset-source').textContent = '依据' + s.provider.source + '；同平台同一个 Key，只换模型名。';
+      var hasCurrent = s.presets.some(function (p) { return p.current; });
+      if (s.model && !hasCurrent) {
+        presetsBox.appendChild(makeOption({
+          model: s.model, name: s.model, tier: '保持当前', recommended: false,
+          inputPrice: '', outputPrice: '', context: '',
+          note: '旧模型或不在推荐列表里；想改善正文篇幅，建议换一个。', current: true
+        }));
+      }
+      s.presets.forEach(function (p) { presetsBox.appendChild(makeOption(p)); });
+    }
+    syncApply();
+  }
+
+  function offline() {
+    state = null;
+    showBanner('err', '没连上本机配置服务：直接用编辑器打开这个页面（或宿主只把它当文件看）时改不了 .env。请在 skill 目录运行 python ui/model_config.py，再点它打印出来的地址打开。');
+    $('cmd').hidden = false;
+    $('cur-model').textContent = '—';
+    $('cur-host').textContent = '—';
+    $('cur-key').textContent = '—';
+    presetsBox.textContent = '';
+    btnApply.disabled = true;
+  }
+
+  function disableAll() {
+    btnApply.disabled = true;
+    btnConfirm.disabled = true;
+    Array.prototype.forEach.call(presetsBox.querySelectorAll('input[type=radio]'), function (input) {
+      input.disabled = true;
+    });
+  }
+
+  function refresh(keepBanner) {
+    return api('/api/state').then(function (s) {
+      if (!keepBanner) clearBanner();
+      renderState(s);
+      return s;
+    });
+  }
+
+  form.addEventListener('change', function (ev) {
+    if (!ev.target || ev.target.name !== 'model') return;
+    confirmBox.hidden = true;
+    pending = null;
+    clearBanner();
+    syncApply();
+  });
+
+  form.addEventListener('submit', function (ev) {
+    ev.preventDefault();
+    var sel = selectedModel();
+    if (!state || !state.canApply || !sel || sel === state.model) return;
+    pending = sel;
+    confirmText.textContent = '把写正文的模型从 ' + state.model + ' 换成 ' + sel + '？会先备份 .env 再改这一行，下一条视频任务起生效，正在跑的任务不受影响。';
+    confirmBox.hidden = false;
+    btnConfirm.focus();
+  });
+
+  btnCancel.addEventListener('click', function () {
+    confirmBox.hidden = true;
+    pending = null;
+    syncApply();
+  });
+
+  btnConfirm.addEventListener('click', function () {
+    if (!pending) return;
+    var target = pending;
+    btnConfirm.disabled = true;
+    btnApply.disabled = true;
+    confirmText.textContent = '正在写入…';
+    api('/api/apply', { method: 'POST', body: { model: target } }).then(function (res) {
+      confirmBox.hidden = true;
+      pending = null;
+      showBanner('ok', '已切换到 ' + res.new + '（原 ' + (res.old || '未设置') + '）。原文件已备份为 .skill_backup/model-config/' + res.backup + '。下一条视频任务会用新模型。');
+      return refresh(true);
+    }).catch(function (err) {
+      confirmBox.hidden = true;
+      pending = null;
+      showBanner('err', err && err.message ? err.message : '没写成：本机服务没有响应，.env 未改动。请确认服务还在运行后重试。');
+    }).then(function () {
+      btnConfirm.disabled = false;
+      syncApply();
+    });
+  });
+
+  btnShutdown.addEventListener('click', function () {
+    btnShutdown.disabled = true;
+    api('/api/shutdown', { method: 'POST', body: {} }).then(function () {
+      showBanner('ok', '配置服务已关闭，本页可以关掉了。下次要换模型，再运行一次启动命令即可。');
+      disableAll();
+      btnShutdown.disabled = false;
+    }).catch(function () {
+      btnShutdown.disabled = false;
+      showBanner('err', '没能确认服务是否已关闭（它可能已经退出了）。直接关掉本页即可；下次要换模型再运行一次启动命令。');
+    });
+  });
+
+  if (!hasToken) {
+    offline();
+  } else {
+    refresh(false).catch(function (err) {
+      if (err && err.status) {
+        showBanner('err', err.message);
+        disableAll();
+      } else {
+        offline();
+      }
+    });
+  }
+})();
+</script>
+</body>
+</html>
